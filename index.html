@@ -8,7 +8,7 @@
   <!-- Modern Inter Font -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
   <!-- Stylesheets -->
   <link rel="stylesheet" href="css/style.css">
@@ -18,17 +18,20 @@
 </head>
 <body class="saas-body">
 
-  <!-- Main Multi-Company SaaS Wrapper -->
-  <div class="saas-wrapper">
+  <!-- Public Landing Page Container (Rendered when unauthenticated or #landing) -->
+  <div id="landingViewRoot" class="landing-page-root" style="display: none;"></div>
+
+  <!-- Authenticated Multi-Company SaaS Shell Layout -->
+  <div id="saasAppRoot" class="saas-wrapper" style="display: none;">
     
-    <!-- Left Navigation Sidebar -->
+    <!-- Left Navigation Sidebar (Invco-Inspired Light Minimal Aesthetic) -->
     <aside class="saas-sidebar">
       
       <!-- App Brand Header -->
       <div class="sidebar-brand">
         <div class="brand-logo-icon">⚡</div>
         <div class="brand-text">
-          <div class="brand-name">AutoInvoice Pro</div>
+          <div class="brand-name">AutoInvoice <span class="text-accent">Pro</span></div>
           <div class="brand-tagline">Multi-Company SaaS</div>
         </div>
       </div>
@@ -78,26 +81,16 @@
           <span class="nav-icon">⚙️</span>
           <span class="nav-label">Settings</span>
         </a>
-
-        <a href="#settings?tab=mcp" class="sidebar-nav-item mcp-nav-item">
-          <span class="nav-icon">📡</span>
-          <span class="nav-label">MCP Protocol</span>
-          <span class="badge badge-accent-xs">35</span>
-        </a>
       </nav>
 
-      <!-- Sidebar Footer / Active Profile -->
+      <!-- Sidebar Footer / Active Workspace & User Summary -->
       <div class="sidebar-footer">
-        <div class="user-profile-widget">
-          <div class="user-avatar">SK</div>
+        <div class="user-profile-widget" onclick="window.location.hash='#settings'" style="cursor: pointer;" title="Open Settings">
+          <div class="user-avatar" id="sidebarUserAvatar">SK</div>
           <div class="user-details">
-            <div class="user-name">Saad Khaliq</div>
-            <div class="user-role">Platform Owner</div>
+            <div class="user-name" id="sidebarUserName">Saad Khaliq</div>
+            <div class="user-role" id="sidebarUserEmail">Workspace Owner</div>
           </div>
-        </div>
-        <div class="mcp-live-pill" onclick="window.location.hash='#settings?tab=mcp'">
-          <span class="mcp-dot"></span>
-          <span>MCP Live at /mcp</span>
         </div>
       </div>
 
@@ -116,13 +109,36 @@
         </div>
 
         <div class="top-header-right">
-          <div class="demo-badge-wrap" title="Admin Unlimited Mode">
-            <span class="badge badge-success text-xs">👑 Unlimited Developer Access</span>
-          </div>
-          
           <a href="#invoices/new" class="btn btn-primary btn-sm">
             ➕ New Invoice
           </a>
+
+          <!-- User Profile Menu Dropdown -->
+          <div class="top-user-menu" id="topUserMenuWrap">
+            <button class="top-user-btn" id="topUserBtn" type="button">
+              <div class="top-user-avatar" id="topUserAvatar">SK</div>
+              <span class="top-user-name" id="topUserName">Account</span>
+              <span class="top-user-caret">▾</span>
+            </button>
+            <div class="top-user-dropdown" id="topUserDropdown" style="display: none;">
+              <div class="top-user-dropdown-header">
+                <div class="text-xs text-muted">Signed in as</div>
+                <div class="font-bold text-sm text-truncate" id="topUserEmail">user@company.com</div>
+              </div>
+              <div class="top-user-divider"></div>
+              <a href="#settings" class="top-user-item">
+                <span class="item-icon">⚙️</span> Platform Settings
+              </a>
+              <a href="#settings?tab=mcp" class="top-user-item">
+                <span class="item-icon">📡</span> Developer &amp; MCP Integration
+              </a>
+              <div class="top-user-divider"></div>
+              <button class="top-user-item top-user-logout" id="topBtnLogout" type="button">
+                <span class="item-icon">🚪</span> Log Out
+              </button>
+            </div>
+          </div>
+
         </div>
       </header>
 
@@ -141,11 +157,14 @@
   <!-- Global Toast Notifications -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- Application Modules -->
+  <!-- Application Modules & Views -->
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/components/companySelector.js"></script>
   <script src="js/components/assistant.js"></script>
+  <script src="js/views/authModal.js"></script>
+  <script src="js/views/onboarding.js"></script>
+  <script src="js/views/landing.js"></script>
   <script src="js/views/dashboard.js"></script>
   <script src="js/views/invoices.js"></script>
   <script src="js/views/invoiceForm.js"></script>

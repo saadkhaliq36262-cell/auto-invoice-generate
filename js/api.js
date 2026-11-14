@@ -7,8 +7,10 @@ const API = {
 
   async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint}`;
+    const token = localStorage.getItem('autoinvoice_token');
     const headers = {
       'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       ...options.headers
     };
 
@@ -29,6 +31,48 @@ const API = {
       console.error(`API Error on ${endpoint}:`, err);
       throw err;
     }
+  },
+
+  // --- Authentication ---
+  signup(data) {
+    return this.request('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+  login(data) {
+    return this.request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+  getMe() {
+    return this.request('/api/auth/me');
+  },
+  forgotPassword(email) {
+    return this.request('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    });
+  },
+  resetPassword(data) {
+    return this.request('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+  completeOnboarding() {
+    return this.request('/api/auth/complete-onboarding', {
+      method: 'POST'
+    });
+  },
+  logout() {
+    return this.request('/api/auth/logout', {
+      method: 'POST'
+    }).finally(() => {
+      localStorage.removeItem('autoinvoice_token');
+      localStorage.removeItem('autoinvoice_user');
+    });
   },
 
   // --- Companies ---

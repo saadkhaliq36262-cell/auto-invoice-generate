@@ -23,6 +23,7 @@ const emailRouter = require('./routes/email');
 const referralsRouter = require('./routes/referrals');
 const mcpTokensRouter = require('./routes/mcp_tokens');
 const assistantRouter = require('./routes/assistant');
+const authRouter = require('./routes/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -42,6 +43,7 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use('/uploads', express.static(uploadsDir));
 
 // Mount REST API Routers
+app.use('/api/auth', authRouter);
 app.use('/api/companies', companiesRouter);
 app.use('/api/clients', clientsRouter);
 app.use('/api/invoices', invoicesRouter);

@@ -247,6 +247,89 @@ async function runTests() {
     const aiData = await aiRes.json();
     assert(aiData.success && aiData.data.reply.includes('client'), 'AI Assistant processed natural language query and returned actionable reply');
 
+    // --- TEST 11: User Authentication & Multi-Company Account Isolation ---
+    console.log('\n--- 11. User Auth & Private Workspace Isolation ---');
+    const testEmail = `founder_${Date.now()}@invco-test.com`;
+    const signupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Alex Rivera',
+        email: testEmail,
+        password: 'securePassword123'
+      })
+    });
+    const signupData = await signupRes.json();
+    assert(signupData.success && signupData.data.token, 'New user successfully registered with persistent session');
+    const userToken = signupData.data.token;
+
+    // Verify session
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { 'Authorization': `Bearer ${userToken}` }
+    });
+    const meData = await meRes.json();
+    assert(meData.success && meData.data.user.email === testEmail, 'Session token verified user identity');
+
+    // Verify workspace isolation: new user should have 0 companies initially
+    const compRes1 = await fetch(`${baseUrl}/api/companies`, {
+      headers: { 'Authorization': `Bearer ${userToken}` }
+    });
+    const compData1 = await compRes1.json();
+    assert(compData1.success && compData1.data.length === 0, 'New user workspace isolated with 0 initial companies');
+
+    // Create company under new user
+    const createRes = await fetch(`${baseUrl}/api/companies`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${userToken}`
+      },
+      body: JSON.stringify({
+        name: 'Rivera Capital Partners',
+        currency: 'EUR',
+        address: '45 Boulevard Haussmann, Paris',
+        email: testEmail,
+        invoice_prefix: 'RCP-'
+      })
+    });
+    const createData = await createRes.json();
+    assert(createData.success && createData.data.id, 'Created isolated company under new user account');
+
+    // Verify user now has 1 company and cannot see Saad Solutions
+    const compRes2 = await fetch(`${baseUrl}/api/companies`, {
+      headers: { 'Authorization': `Bearer ${userToken}` }
+    });
+    const compData2 = await compRes2.json();
+    assert(compData2.data.length === 1 && compData2.data[0].name === 'Rivera Capital Partners', 'User sees strictly their own company (No data leakage)');
+
+    // Login verification
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: testEmail,
+        password: 'securePassword123'
+      })
+    });
+    const loginData = await loginRes.json();
+    assert(loginData.success && loginData.data.user.name === 'Alex Rivera', 'User successfully logged in with password');
+
+    // Onboarding completion
+    const obRes = await fetch(`${baseUrl}/api/auth/complete-onboarding`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${userToken}` }
+    });
+    const obData = await obRes.json();
+    assert(obData.success, 'New user onboarding completed');
+
+    // Logout
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${userToken}` }
+    });
+    const logoutData = await logoutRes.json();
+    assert(logoutData.success, 'User successfully logged out and session cleared');
+
   } catch (err) {
     console.error('Fatal test error:', err);
     failed++;

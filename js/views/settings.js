@@ -3,7 +3,7 @@
  * Houses Company Management, SMTP/IMAP Mailbox Setup, Model Context Protocol (MCP) Hub, and System Preferences.
  */
 const SettingsView = {
-  activeTab: 'mcp', // Default to 'mcp' or 'companies'
+  activeTab: 'companies', // Default to 'companies' (or 'mcp' via ?tab=mcp)
 
   async render(container, activeTab = null) {
     if (activeTab) this.activeTab = activeTab;

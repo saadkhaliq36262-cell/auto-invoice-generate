@@ -69,11 +69,11 @@ const DashboardView = {
             <span>Add contacts & billing addresses</span>
           </div>
         </div>
-        <div class="strip-item" onclick="window.location.hash='#settings?tab=mcp'">
-          <span class="strip-icon">📡</span>
+        <div class="strip-item" onclick="window.location.hash='#mail'">
+          <span class="strip-icon">✉️</span>
           <div>
-            <strong>MCP Server</strong>
-            <span>35 tools for Cursor, Claude & Windsurf</span>
+            <strong>Mail &amp; Delivery</strong>
+            <span>Sent history &amp; client tracking</span>
           </div>
         </div>
       </div>

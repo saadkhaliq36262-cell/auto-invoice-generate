@@ -19,9 +19,34 @@ db.exec('PRAGMA foreign_keys = ON;');
  */
 function initDatabase() {
   db.exec(`
+    -- Users Table
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      reset_token TEXT DEFAULT '',
+      reset_token_expires TEXT DEFAULT '',
+      onboarding_completed INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- User Sessions Table
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     -- Companies Table
     CREATE TABLE IF NOT EXISTS companies (
       id TEXT PRIMARY KEY,
+      user_id TEXT DEFAULT 'usr_saad_default',
       name TEXT NOT NULL,
       logo TEXT DEFAULT '',
       address TEXT DEFAULT '',
@@ -170,6 +195,7 @@ function initDatabase() {
       in_reply_to TEXT DEFAULT '',
       error_message TEXT DEFAULT '',
       created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
     );
 
@@ -208,6 +234,10 @@ function initDatabase() {
     );
   `);
 
+  try {
+    db.exec("ALTER TABLE email_messages ADD COLUMN updated_at TEXT DEFAULT (datetime('now'));");
+  } catch (e) {}
+
   // Seed default data if database is fresh
   seedInitialData();
 }
@@ -216,6 +246,27 @@ function initDatabase() {
  * Seed sample multi-company SaaS data matching Invco references
  */
 function seedInitialData() {
+  const crypto = require('crypto');
+  try {
+    const userCheck = db.prepare("SELECT COUNT(*) as count FROM users WHERE id = 'usr_saad_default'").get();
+    if (!userCheck || userCheck.count === 0) {
+      const salt = 'a8f93e1b047a2c89';
+      const hash = crypto.pbkdf2Sync('password123', salt, 1000, 64, 'sha512').toString('hex');
+      db.prepare(`
+        INSERT INTO users (id, name, email, password_hash, password_salt, onboarding_completed)
+        VALUES (?, ?, ?, ?, ?, 1)
+      `).run('usr_saad_default', 'Saad Khaliq', 'saad.digiaura360@gmail.com', hash, salt);
+
+      db.prepare(`
+        INSERT INTO user_sessions (id, user_id, token, expires_at)
+        VALUES (?, ?, ?, datetime('now', '+365 days'))
+      `).run('sess_saad_default', 'usr_saad_default', 'token_live_saad_session');
+    }
+    db.exec("UPDATE companies SET user_id = 'usr_saad_default' WHERE user_id IS NULL OR user_id = '';");
+  } catch (e) {
+    console.warn('User seed note:', e.message);
+  }
+
   const companyCheck = db.prepare('SELECT COUNT(*) as count FROM companies').get();
   if (companyCheck.count > 0) return; // Already seeded
 

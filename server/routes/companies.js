@@ -5,16 +5,29 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
 const { v4: uuidv4 } = require('uuid');
+const { getUserFromRequest } = require('../authHelper');
 
-// GET /api/companies - list all active companies (or all if query include_archived=true)
+// GET /api/companies - list companies for active user
 router.get('/', (req, res) => {
   try {
+    const user = getUserFromRequest(req);
     const includeArchived = req.query.include_archived === 'true';
-    let query = 'SELECT * FROM companies WHERE is_archived = 0 ORDER BY is_default DESC, name ASC';
-    if (includeArchived) {
-      query = 'SELECT * FROM companies ORDER BY is_archived ASC, is_default DESC, name ASC';
+    
+    let query = 'SELECT * FROM companies WHERE 1=1';
+    const params = [];
+
+    if (user) {
+      query += ' AND user_id = ?';
+      params.push(user.id);
     }
-    const companies = db.prepare(query).all();
+
+    if (!includeArchived) {
+      query += ' AND is_archived = 0';
+    }
+
+    query += ' ORDER BY is_default DESC, name ASC';
+
+    const companies = db.prepare(query).all(...params);
     res.json({ success: true, data: companies, companies });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -37,6 +50,9 @@ router.get('/:id', (req, res) => {
 // POST /api/companies - create company
 router.post('/', (req, res) => {
   try {
+    const user = getUserFromRequest(req);
+    const userId = user ? user.id : 'usr_saad_default';
+
     const {
       name, logo, address, email, phone, website, tax_id,
       bank_name, account_name, account_number, iban, swift,
@@ -53,12 +69,12 @@ router.post('/', (req, res) => {
 
     db.prepare(`
       INSERT INTO companies (
-        id, name, logo, address, email, phone, website, tax_id,
+        id, user_id, name, logo, address, email, phone, website, tax_id,
         bank_name, account_name, account_number, iban, swift,
         currency, invoice_prefix, next_invoice_number, payment_terms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      id, name.trim(), logo || '', address || '', email || '', phone || '', website || '', tax_id || '',
+      id, userId, name.trim(), logo || '', address || '', email || '', phone || '', website || '', tax_id || '',
       bank_name || '', account_name || '', account_number || '', iban || '', swift || '',
       currency || 'USD', prefix, nextNum, payment_terms || 'Net 14'
     );
