@@ -4,7 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 
 // GET /api/invoices - list invoices with filters
 router.get('/', (req, res) => {

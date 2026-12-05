@@ -4,7 +4,7 @@
  * Implements 35 comprehensive tools across Companies, Clients, Invoices, Templates, Mail, and Dashboard.
  */
 const { db } = require('../db');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 
 let mcpServerInstance = null;
 let streamableTransport = null;

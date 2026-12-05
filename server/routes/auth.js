@@ -7,7 +7,7 @@ const router = express.Router();
 const crypto = require('crypto');
 const { db } = require('../db');
 const { hashPassword, verifyPassword, createSession, getUserFromRequest, requireAuth } = require('../authHelper');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 
 // POST /api/auth/signup
 router.post('/signup', (req, res) => {
