@@ -8,9 +8,13 @@ const { v4: uuidv4 } = require('uuid');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 // Configure upload storage for PDF templates and background images
-const uploadDir = path.join(__dirname, '..', '..', 'uploads');
+const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const uploadDir = isVercel
+  ? path.join(os.tmpdir(), 'uploads')
+  : path.join(__dirname, '..', '..', 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

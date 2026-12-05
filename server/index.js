@@ -6,6 +6,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 require('dotenv').config();
 
 const { db } = require('./db');
@@ -28,8 +29,12 @@ const authRouter = require('./routes/auth');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, 'uploads');
+const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+
+// Ensure uploads directory exists (use os.tmpdir()/uploads on Vercel read-only filesystem)
+const uploadsDir = isVercel
+  ? path.join(os.tmpdir(), 'uploads')
+  : path.join(__dirname, '..', 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -86,13 +91,16 @@ app.use((req, res, next) => {
   res.sendFile(path.join(clientDir, 'index.html'));
 });
 
-// Start listening
-const server = app.listen(PORT, () => {
-  console.log(`🚀 AutoInvoice Pro running on http://localhost:${PORT}`);
-  console.log(`📡 Model Context Protocol (MCP) streamable endpoint live at http://localhost:${PORT}/mcp`);
-  
-  // Start background cron scheduler for due invoices and overdue status
-  startScheduler(30000);
-});
+// Start listening only when run directly (not in serverless/test imports)
+let server = null;
+if (!isVercel && require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`🚀 AutoInvoice Pro running on http://localhost:${PORT}`);
+    console.log(`📡 Model Context Protocol (MCP) streamable endpoint live at http://localhost:${PORT}/mcp`);
+    
+    // Start background cron scheduler for due invoices and overdue status
+    startScheduler(30000);
+  });
+}
 
 module.exports = { app, server };

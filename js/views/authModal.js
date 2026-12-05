@@ -40,6 +40,7 @@ const AuthModal = {
         </div>
 
         <div class="auth-modal-body">
+          <div id="authInlineError" class="alert alert-error" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-size: 13px;"></div>
           ${this.renderForm()}
         </div>
       </div>
@@ -78,15 +79,15 @@ const AuthModal = {
         <form id="authSignupForm">
           <div class="form-group">
             <label>Your Full Name *</label>
-            <input type="text" name="name" class="form-input" placeholder="e.g. Alex Vance" required />
+            <input type="text" name="name" class="form-input" placeholder="e.g. Alex Vance" required autocomplete="name" />
           </div>
           <div class="form-group">
             <label>Work Email Address *</label>
-            <input type="email" name="email" class="form-input" placeholder="alex@company.com" required />
+            <input type="email" name="email" class="form-input" placeholder="alex@company.com" required autocomplete="email" />
           </div>
           <div class="form-group">
             <label>Choose a Secure Password *</label>
-            <input type="password" name="password" class="form-input" placeholder="Minimum 6 characters" minlength="6" required />
+            <input type="password" name="password" class="form-input" placeholder="Minimum 6 characters" minlength="6" required autocomplete="new-password" />
           </div>
           <button type="submit" class="btn btn-primary btn-block mt-3" id="btnSignupSubmit">
             Create Free Account &rarr;
@@ -131,6 +132,15 @@ const AuthModal = {
         </form>
       `;
     }
+  },
+
+  showError(modal, message) {
+    const errBox = modal.querySelector('#authInlineError');
+    if (errBox) {
+      errBox.textContent = message;
+      errBox.style.display = 'block';
+    }
+    State.notify(message, 'error');
   },
 
   bindEvents(modal) {
@@ -178,7 +188,7 @@ const AuthModal = {
             window.location.reload();
           }
         } catch (err) {
-          State.notify(err.message, 'error');
+          this.showError(modal, err.message);
           submitBtn.disabled = false;
           submitBtn.innerText = 'Log In to Workspace →';
         }
@@ -201,11 +211,13 @@ const AuthModal = {
           State.notify('Account created successfully!', 'success');
           this.close();
 
-          // Open guided onboarding
+          // Refresh state, transition to workspace, and open guided onboarding
           await State.init();
+          CompanySelector.render();
+          Router.handleRoute();
           OnboardingWizard.open();
         } catch (err) {
-          State.notify(err.message, 'error');
+          this.showError(modal, err.message);
           submitBtn.disabled = false;
           submitBtn.innerText = 'Create Free Account →';
         }

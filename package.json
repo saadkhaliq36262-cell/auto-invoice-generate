@@ -7,6 +7,9 @@
     "start": "node server/index.js",
     "test": "node tests/platform_tests.js"
   },
+  "engines": {
+    "node": "22.x"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/saadkhaliq36262-cell/auto-invoice-generate.git"

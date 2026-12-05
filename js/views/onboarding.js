@@ -19,6 +19,18 @@ const OnboardingWizard = {
 
   open() {
     this.currentStep = 1;
+    this.companyData = {
+      name: '',
+      currency: 'USD',
+      invoice_prefix: 'INV-',
+      address: '',
+      email: '',
+      phone: '',
+      website: '',
+      bank_name: '',
+      account_number: '',
+      payment_terms: 'Net 14'
+    };
     let modal = document.getElementById('onboardingModalRoot');
     if (!modal) {
       modal = document.createElement('div');

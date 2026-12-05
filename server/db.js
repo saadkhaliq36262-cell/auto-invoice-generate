@@ -5,8 +5,12 @@
 const { DatabaseSync } = require('node:sqlite');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
-const DB_PATH = path.join(__dirname, '..', 'autoinvoice.db');
+const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const DB_PATH = isVercel
+  ? path.join(os.tmpdir(), 'autoinvoice.db')
+  : path.join(__dirname, '..', 'autoinvoice.db');
 
 // Ensure database file directory exists
 const db = new DatabaseSync(DB_PATH);
