@@ -997,123 +997,148 @@ async function executeTool(name, args) {
   }
 }
 
-/**
- * Initialize and Mount MCP HTTP Transport
- */
-async function setupMcpServer(app) {
-  try {
-    const { Server } = await import('@modelcontextprotocol/sdk/server/index.js');
-    const { StreamableHTTPServerTransport } = await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
-    const types = await import('@modelcontextprotocol/sdk/types.js');
+let sdkPromise = null;
 
-    const server = new Server(
-      {
-        name: 'autoinvoice-pro-mcp',
-        version: '1.0.0'
-      },
-      {
-        capabilities: {
-          tools: {},
-          resources: {},
-          prompts: {}
-        }
+async function ensureMcpSdk() {
+  if (!sdkPromise) {
+    sdkPromise = Promise.all([
+      import('@modelcontextprotocol/sdk/server/index.js'),
+      import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
+      import('@modelcontextprotocol/sdk/types.js')
+    ]).then(([serverMod, transportMod, typesMod]) => ({
+      Server: serverMod.Server,
+      StreamableHTTPServerTransport: transportMod.StreamableHTTPServerTransport,
+      types: typesMod
+    }));
+  }
+  return sdkPromise;
+}
+
+function createMcpServerInstance(sdk) {
+  const server = new sdk.Server(
+    {
+      name: 'autoinvoice-pro-mcp',
+      version: '1.0.0'
+    },
+    {
+      capabilities: {
+        tools: {},
+        resources: {},
+        prompts: {}
       }
-    );
+    }
+  );
 
-    // Register Tools List
-    server.setRequestHandler(types.ListToolsRequestSchema, async () => {
+  // Register Tools List
+  server.setRequestHandler(sdk.types.ListToolsRequestSchema, async () => {
+    return {
+      tools: TOOLS_DEFINITIONS
+    };
+  });
+
+  // Register Tool Call Execution
+  server.setRequestHandler(sdk.types.CallToolRequestSchema, async (request) => {
+    const { name, arguments: toolArgs } = request.params;
+    try {
+      const result = await executeTool(name, toolArgs || {});
       return {
-        tools: TOOLS_DEFINITIONS
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(result, null, 2)
+          }
+        ]
       };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `Error executing ${name}: ${err.message}`
+          }
+        ]
+      };
+    }
+  });
+
+  return server;
+}
+
+/**
+ * Mount MCP HTTP Transport synchronously on /mcp (stateless per-request for Claude & Vercel)
+ */
+function setupMcpServer(app) {
+  // Pre-warm SDK import in background
+  ensureMcpSdk()
+    .then(() => {
+      console.log('✅ AutoInvoice Pro MCP Server successfully initialized with 35 tools.');
+    })
+    .catch((err) => {
+      console.error('Failed to pre-warm MCP SDK:', err);
     });
 
-    // Register Tool Call Execution
-    server.setRequestHandler(types.CallToolRequestSchema, async (request) => {
-      const { name, arguments: toolArgs } = request.params;
+  // Authentication & Dispatcher Middleware for /mcp
+  const mcpMiddleware = async (req, res) => {
+    // Optional Token Auth: Check Bearer token or query param
+    const authHeader = req.headers.authorization;
+    const queryToken = req.query.token;
+    let providedToken = null;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      providedToken = authHeader.substring(7).trim();
+    } else if (queryToken) {
+      providedToken = queryToken;
+    }
+
+    if (providedToken) {
       try {
-        const result = await executeTool(name, toolArgs || {});
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(result, null, 2)
-            }
-          ]
-        };
-      } catch (err) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `Error executing ${name}: ${err.message}`
-            }
-          ]
-        };
-      }
-    });
-
-    const transport = new StreamableHTTPServerTransport({
-      endpoint: '/mcp'
-    });
-
-    await server.connect(transport);
-    mcpServerInstance = server;
-    streamableTransport = transport;
-
-    console.log('✅ AutoInvoice Pro MCP Server successfully initialized with 35 tools.');
-
-    // Authentication & Dispatcher Middleware for /mcp
-    const mcpMiddleware = async (req, res, next) => {
-      // Optional Token Auth: Check Bearer token or query param
-      const authHeader = req.headers.authorization;
-      const queryToken = req.query.token;
-      let providedToken = null;
-      if (authHeader && authHeader.startsWith('Bearer ')) {
-        providedToken = authHeader.substring(7).trim();
-      } else if (queryToken) {
-        providedToken = queryToken;
-      }
-
-      if (providedToken) {
         const tokenRow = db.prepare('SELECT * FROM mcp_tokens WHERE token = ? AND is_active = 1').get(providedToken);
         if (tokenRow) {
           db.prepare(`UPDATE mcp_tokens SET last_used_at = datetime('now') WHERE id = ?`).run(tokenRow.id);
         }
-      }
+      } catch (e) {}
+    }
 
-      // If client requests tool list directly via standard HTTP GET /mcp/tools
-      if (req.method === 'GET' && req.path === '/tools') {
-        return res.json({ success: true, count: TOOLS_DEFINITIONS.length, tools: TOOLS_DEFINITIONS });
-      }
+    // If client requests tool list directly via standard HTTP GET /mcp/tools
+    if (req.method === 'GET' && req.path === '/tools') {
+      return res.json({ success: true, count: TOOLS_DEFINITIONS.length, tools: TOOLS_DEFINITIONS });
+    }
 
-      // If client executes tool via direct REST POST /mcp/call
-      if (req.method === 'POST' && req.path === '/call') {
-        const { tool, arguments: args } = req.body || {};
-        try {
-          const data = await executeTool(tool, args || {});
-          return res.json({ success: true, result: data });
-        } catch (err) {
-          return res.status(400).json({ success: false, error: err.message });
-        }
-      }
-
-      // Streamable HTTP Transport handler
+    // If client executes tool via direct REST POST /mcp/call
+    if (req.method === 'POST' && req.path === '/call') {
+      const { tool, arguments: args } = req.body || {};
       try {
-        await streamableTransport.handleRequest(req, res, req.body);
-      } catch (transportErr) {
-        console.error('MCP Transport request error:', transportErr);
-        if (!res.headersSent) {
-          res.status(500).json({ error: transportErr.message });
-        }
+        const data = await executeTool(tool, args || {});
+        return res.json({ success: true, result: data });
+      } catch (err) {
+        return res.status(400).json({ success: false, error: err.message });
       }
-    };
+    }
 
-    app.use('/mcp', mcpMiddleware);
+    // Streamable HTTP Transport handler (stateless per-request for multi-client & serverless reliability)
+    try {
+      const sdk = await ensureMcpSdk();
+      const server = createMcpServerInstance(sdk);
+      const transport = new sdk.StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined
+      });
 
-  } catch (err) {
-    console.error('Failed to initialize MCP Server:', err);
-  }
+      res.on('close', () => {
+        try { transport.close(); } catch (e) {}
+        try { server.close(); } catch (e) {}
+      });
+
+      await server.connect(transport);
+      await transport.handleRequest(req, res, req.body);
+    } catch (transportErr) {
+      console.error('MCP Transport request error:', transportErr);
+      if (!res.headersSent) {
+        res.status(500).json({ error: transportErr.message });
+      }
+    }
+  };
+
+  app.use('/mcp', mcpMiddleware);
 }
 
 module.exports = {

@@ -70,10 +70,8 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Setup Model Context Protocol (MCP) Streamable Server at /mcp
-setupMcpServer(app).catch(err => {
-  console.error('Warning: MCP Server failed to initialize:', err);
-});
+// Setup Model Context Protocol (MCP) Streamable Server at /mcp (mounted synchronously)
+setupMcpServer(app);
 
 // Serve frontend static assets
 const clientDir = path.join(__dirname, '..');
